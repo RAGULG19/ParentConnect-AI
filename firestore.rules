@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function role() { return request.auth.token.role; }
+    function school() { return request.auth.token.school_id; }
+    function sameSchool(data) { return signedIn() && data.schoolId == school(); }
+    function admin() { return signedIn() && role() == 'admin'; }
+    function teacherAssignedToClass(classId) {
+      return signedIn() && role() == 'teacher' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolId == school() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('classIds', []).hasAny([classId]) &&
+        exists(/databases/$(database)/documents/classes/$(classId)) &&
+        get(/databases/$(database)/documents/classes/$(classId)).data.schoolId == school() &&
+        get(/databases/$(database)/documents/classes/$(classId)).data.get('active', true) != false;
+    }
+    function linkedStudent(studentId) {
+      return signedIn() && exists(/databases/$(database)/documents/students/$(studentId)) &&
+        get(/databases/$(database)/documents/students/$(studentId)).data.schoolId == school() &&
+        request.auth.uid in get(/databases/$(database)/documents/students/$(studentId)).data.parentIds;
+    }
+    function assignedStudent(studentId) {
+      return signedIn() && exists(/databases/$(database)/documents/students/$(studentId)) &&
+        get(/databases/$(database)/documents/students/$(studentId)).data.schoolId == school() &&
+        teacherAssignedToClass(get(/databases/$(database)/documents/students/$(studentId)).data.classId);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || admin() && resource.data.schoolId == school());
+      allow write: if false;
+      match /announcementInbox/{announcementId} {
+        allow read: if signedIn() && request.auth.uid == uid && resource.data.schoolId == school();
+        allow write: if false;
+      }
+    }
+    match /parents/{uid} { allow read: if admin() && sameSchool(resource.data); allow write: if false; }
+    match /teachers/{uid} { allow read: if admin() && sameSchool(resource.data); allow write: if false; }
+    match /classes/{classId} {
+      allow read: if sameSchool(resource.data) && (admin() || teacherAssignedToClass(classId));
+      allow write: if false;
+    }
+    match /students/{studentId} {
+      allow read: if sameSchool(resource.data) && (admin() ||
+        role() == 'parent' && request.auth.uid in resource.data.parentIds ||
+        role() == 'teacher' && teacherAssignedToClass(resource.data.classId));
+      allow write: if false;
+    }
+    match /attendance/{recordId} {
+      allow read: if sameSchool(resource.data) && (admin() ||
+        role() == 'parent' && linkedStudent(resource.data.studentId) ||
+        role() == 'teacher' && assignedStudent(resource.data.studentId));
+      allow write: if false;
+    }
+    match /marks/{recordId} {
+      allow read: if sameSchool(resource.data) && (admin() ||
+        role() == 'parent' && linkedStudent(resource.data.studentId) ||
+        role() == 'teacher' && assignedStudent(resource.data.studentId));
+      allow write: if false;
+    }
+    match /announcements/{announcementId} {
+      allow read: if admin() && sameSchool(resource.data) && resource.data.status == 'published';
+      allow write: if false;
+    }
+    match /schoolKnowledge/{documentId} {
+      allow read: if sameSchool(resource.data) && resource.data.status == 'published' && role() in resource.data.allowedRoles;
+      allow write: if false;
+    }
+    match /examSchedules/{examId} {
+      allow read: if sameSchool(resource.data) && (admin() || resource.data.classIds.size() == 0 ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.classIds.hasAny(resource.data.classIds));
+      allow write: if false;
+    }
+    match /notifications/{notificationId} {
+      allow read: if sameSchool(resource.data) && resource.data.userId == request.auth.uid;
+      allow update: if sameSchool(resource.data) && resource.data.userId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt']);
+      allow create, delete: if false;
+    }
+    match /aiConversations/{conversationId} {
+      allow read: if sameSchool(resource.data) && resource.data.userId == request.auth.uid;
+      allow create: if false;
+      match /messages/{messageId} {
+        allow read: if signedIn() && get(/databases/$(database)/documents/aiConversations/$(conversationId)).data.userId == request.auth.uid &&
+          get(/databases/$(database)/documents/aiConversations/$(conversationId)).data.schoolId == school();
+        allow write: if false;
+      }
+    }
+    match /aiQueryLogs/{logId} { allow read: if admin() && sameSchool(resource.data); allow write: if false; }
+    match /auditLogs/{logId} { allow read: if admin() && sameSchool(resource.data); allow write: if false; }
+    match /schools/{schoolId} { allow read: if signedIn() && schoolId == school(); allow write: if false; }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

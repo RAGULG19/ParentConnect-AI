@@ -1,0 +1,17 @@
+{
+  "indexes": [
+    {"collectionGroup":"students","queryScope":"COLLECTION","fields":[{"fieldPath":"schoolId","order":"ASCENDING"},{"fieldPath":"parentIds","arrayConfig":"CONTAINS"}]},
+    {"collectionGroup":"students","queryScope":"COLLECTION","fields":[{"fieldPath":"schoolId","order":"ASCENDING"},{"fieldPath":"teacherIds","arrayConfig":"CONTAINS"}]},
+    {"collectionGroup":"students","queryScope":"COLLECTION","fields":[{"fieldPath":"schoolId","order":"ASCENDING"},{"fieldPath":"classId","order":"ASCENDING"}]},
+    {"collectionGroup":"users","queryScope":"COLLECTION","fields":[{"fieldPath":"schoolId","order":"ASCENDING"},{"fieldPath":"role","order":"ASCENDING"}]},
+    {"collectionGroup":"announcements","queryScope":"COLLECTION","fields":[{"fieldPath":"schoolId","order":"ASCENDING"},{"fieldPath":"status","order":"ASCENDING"},{"fieldPath":"targetAudience","arrayConfig":"CONTAINS"}]},
+    {"collectionGroup":"notifications","queryScope":"COLLECTION","fields":[{"fieldPath":"schoolId","order":"ASCENDING"},{"fieldPath":"userId","order":"ASCENDING"}]},
+    {"collectionGroup":"communications","queryScope":"COLLECTION","fields":[{"fieldPath":"schoolId","order":"ASCENDING"},{"fieldPath":"participants","arrayConfig":"CONTAINS"}]},
+    {"collectionGroup":"attendance","queryScope":"COLLECTION","fields":[{"fieldPath":"schoolId","order":"ASCENDING"},{"fieldPath":"studentId","order":"ASCENDING"}]},
+    {"collectionGroup":"attendance","queryScope":"COLLECTION","fields":[{"fieldPath":"schoolId","order":"ASCENDING"},{"fieldPath":"date","order":"ASCENDING"}]},
+    {"collectionGroup":"attendance","queryScope":"COLLECTION","fields":[{"fieldPath":"schoolId","order":"ASCENDING"},{"fieldPath":"studentId","order":"ASCENDING"},{"fieldPath":"date","order":"ASCENDING"}]},
+    {"collectionGroup":"marks","queryScope":"COLLECTION","fields":[{"fieldPath":"schoolId","order":"ASCENDING"},{"fieldPath":"studentId","order":"ASCENDING"}]},
+    {"collectionGroup":"schoolKnowledge","queryScope":"COLLECTION","fields":[{"fieldPath":"schoolId","order":"ASCENDING"},{"fieldPath":"status","order":"ASCENDING"}]}
+  ],
+  "fieldOverrides": []
+}
