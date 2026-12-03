@@ -32,6 +32,6 @@ The latest local verification baseline is in `docs/FINAL_VERIFICATION_REPORT.md`
 ## 5. Release and operate
 
 - Establish staging and production environments with trusted identity provisioning, Firebase rules/index deployment, secrets, backups, and monitoring.
-- Use a GitHub workflow that supports repository creation and push to create the requested public repository without an initial README, then publish the reviewed local project. The user has authorized this; the current connector does not expose the required create-repository operation.
+- Completed: created the requested public repository with the exact description and pushed the reviewed 94-file project to `main`. The remote commit and repository contents were verified. Continue with provider-backed staging checks, security/performance work, and deployment readiness.
 - Deploy frontend and API only after the previous gates pass; verify health, auth, school isolation, and rollback procedure in the deployed environment.
 - Maintain a release checklist and update `PROJECT_STATUS.md` and verification records after each release.

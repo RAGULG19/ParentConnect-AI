@@ -2,6 +2,8 @@
 
 ParentConnect AI is a school-family communication portal built with FastAPI, React/TypeScript, Firebase Authentication and Firestore, and Gemini. It includes parent dashboards, staff administration workflows, scoped live Firestore reads, and a grounded English/Tamil AI assistant.
 
+Source repository: [RAGULG19/ParentConnect-AI](https://github.com/RAGULG19/ParentConnect-AI).
+
 Project tracking: [current status](PROJECT_STATUS.md), [roadmap](ROADMAP.md), and [open work](TODO.md). The detailed local verification record is in [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md); it distinguishes local emulator checks from live provider and deployment verification.
 
 ## What is implemented

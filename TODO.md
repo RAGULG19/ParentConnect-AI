@@ -53,7 +53,7 @@ Prioritized work inferred from the current implementation and its existing audit
 - [ ] Re-run dependency advisory scanning when npm registry access is available; `npm.cmd audit --json` could not reach the audit endpoint in this environment.
 - [ ] Address the recorded Starlette/httpx deprecation warning through a compatible dependency update.
 - [ ] Establish staging/production release checklist and deployment verification for Vercel, Render, Firebase rules, and indexes.
-- [ ] Execute the user-authorized GitHub publication for `RAGULG19/ParentConnect-AI`. The profile is readable, but the current connector has no create-repository operation, `gh` is not installed, and no local `.git` metadata exists. Resume when a repo-creation and push workflow is available; use the exact public visibility/description and review the file list before pushing.
+- [x] Initialize local Git on `main`, connect `origin` to `RAGULG19/ParentConnect-AI`, and publish the reviewed 94 intended files. Remote visibility, exact description, commit `bc8164a9768028d3fdc8e2d46c42dd269c985969`, branch, and project contents were confirmed.
 - [ ] Keep the status, roadmap, and verification docs current after material changes and releases.
 
 ## Code-search notes
