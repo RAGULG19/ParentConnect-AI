@@ -45,7 +45,7 @@ describe('teacher class workspace', () => {
     const savedRecord: Attendance = {
       id: 'attendance-1', schoolId: 'school-1', studentId: 'student-1', date: '', status: 'absent', markedBy: 'teacher-1',
     };
-    vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    vi.mocked(apiFetch).mockImplementation(async (path = '', init) => {
       if (path.startsWith('/attendance?')) {
         const params = new URLSearchParams(path.split('?')[1]);
         savedRecord.date = params.get('from_date') || '';

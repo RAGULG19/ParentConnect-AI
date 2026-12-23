@@ -5,7 +5,7 @@ import { SignIn } from './SignIn';
 const authMocks = vi.hoisted(() => ({ signIn: vi.fn() }));
 
 vi.mock('../app/AuthProvider', () => ({ useAuth: () => ({ signIn: authMocks.signIn }) }));
-vi.mock('../lib/firebase', () => ({ firebaseConfigured: true }));
+vi.mock('../lib/firebaseApp', () => ({ firebaseConfigured: true }));
 
 describe('sign-in form', () => {
   beforeEach(() => authMocks.signIn.mockReset());

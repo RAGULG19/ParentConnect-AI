@@ -47,8 +47,8 @@ export function AdminListControls({
         {label}
         <input type="search" value={search} onChange={event => onSearchChange(event.target.value)} />
       </label>
-      <div className="form-actions" aria-label={`${label} results`}>
-        <small>{resultCount} results · Page {page} of {pageCount}</small>
+      <div className="form-actions" role="group" aria-label={`${label} results`}>
+        <small aria-live="polite">{resultCount} results · Page {page} of {pageCount}</small>
         <button type="button" className="outline-button" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
           Previous
         </button>

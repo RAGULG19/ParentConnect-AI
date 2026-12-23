@@ -92,8 +92,8 @@ export function CommunicationPage({ role }: { role: Role }) {
         method: 'POST',
         body: JSON.stringify({ student_id: selected.student_id, contact_user_id: selected.contact_user_id, body: draft.trim() }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.detail || 'Could not send your message.');
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error((result as { detail?: string }).detail || 'Could not send your message.');
       setMessages(current => [...current, result as Message]);
       setDraft('');
       await loadIndex();
@@ -106,17 +106,17 @@ export function CommunicationPage({ role }: { role: Role }) {
 
   return <div className="content-grid communication-layout">
     <section className="panel communication-contacts">
-      <div className="panel-heading"><div><h2>School contacts</h2><p>Messages stay between a parent and the assigned teacher.</p></div><button type="button" className="icon-button" aria-label="Refresh school contacts" onClick={() => setRetry(value => value + 1)}><RefreshCw size={16}/></button></div>
+      <div className="panel-heading"><div><h2>School contacts</h2><p>Messages stay between a parent and the assigned teacher.</p></div><button type="button" className="icon-button" aria-label="Refresh school contacts" onClick={() => setRetry(value => value + 1)}><RefreshCw size={16} aria-hidden="true"/></button></div>
       {loading ? <p role="status">Loading school contacts…</p> : loadError ? <><div className="notice error-notice" role="alert">{loadError}</div><button type="button" className="outline-button" onClick={() => setRetry(value => value + 1)}>Try again</button></> : contacts.length ? <div className="communication-contact-list">{contacts.map(contact => {
         const conversation = conversations.find(item => item.thread_id === contact.thread_id);
         const label = `${contact.student_name} — ${contact.contact_name}`;
         return <button type="button" key={contact.thread_id} className={`communication-contact ${selectedThread === contact.thread_id ? 'active' : ''}`} aria-pressed={selectedThread === contact.thread_id} onClick={() => setSelectedThread(contact.thread_id)}>
-          <span className="communication-contact-icon"><UserRound size={17}/></span><span className="communication-contact-copy"><b>{label}</b><small>{contact.contact_role === 'teacher' ? 'Teacher' : 'Parent'} · {contact.class_id}</small><small>{conversation?.updated_at ? `Last message ${messageTime(conversation.updated_at)}` : 'Start a conversation'}</small></span>
+          <span className="communication-contact-icon" aria-hidden="true"><UserRound size={17}/></span><span className="communication-contact-copy"><b>{label}</b><small>{contact.contact_role === 'teacher' ? 'Teacher' : 'Parent'} · {contact.class_id}</small><small>{conversation?.updated_at ? `Last message ${messageTime(conversation.updated_at)}` : 'Start a conversation'}</small></span>
         </button>;
       })}</div> : <div className="empty-inline">{role === 'parent' ? 'No active assigned teachers are available for your linked students.' : 'No linked parents are available for your assigned students.'}</div>}
     </section>
     <section className="panel communication-thread">
-      <div className="panel-heading"><div><h2>{selected ? selected.contact_name : 'Messages'}</h2><p>{selected ? `${selected.student_name} · ${selected.class_id}` : 'Choose a school contact to begin.'}</p></div><div className="form-actions"><button type="button" className="icon-button" aria-label="Refresh conversation" disabled={!selectedThread || messagesLoading} onClick={() => setMessagesRetry(value => value + 1)}><RefreshCw size={16}/></button><MessageCircle size={19}/></div></div>
+      <div className="panel-heading"><div><h2>{selected ? selected.contact_name : 'Messages'}</h2><p>{selected ? `${selected.student_name} · ${selected.class_id}` : 'Choose a school contact to begin.'}</p></div><div className="form-actions"><button type="button" className="icon-button" aria-label="Refresh conversation" disabled={!selectedThread || messagesLoading} onClick={() => setMessagesRetry(value => value + 1)}><RefreshCw size={16} aria-hidden="true"/></button><MessageCircle size={19} aria-hidden="true"/></div></div>
       {messagesError && <div className="notice error-notice" role="alert">{messagesError}</div>}
       {messagesLoading ? <div className="communication-message-list" role="status">Loading conversation…</div> : selected ? <div className="communication-message-list" role="log" aria-label={`Conversation with ${selected.contact_name}`} aria-live="polite">
         {messages.length ? messages.map(message => <article key={message.id} className={`communication-message ${message.sender_uid === user?.uid ? 'own' : ''}`}>
@@ -125,7 +125,7 @@ export function CommunicationPage({ role }: { role: Role }) {
       </div> : <div className="communication-message-list"><div className="empty-inline">Select an eligible school contact to view or start a conversation.</div></div>}
       <form className="communication-compose" onSubmit={send}>
         <label className="form-field">Message<textarea value={draft} onChange={event => setDraft(event.target.value)} maxLength={5000} rows={3} required disabled={!selected || loading || messagesLoading || Boolean(messagesError) || sending} placeholder="Write a message to your school contact"/></label>
-        <div className="form-actions"><small>{draft.length}/5000</small><button className="primary-button" disabled={!selected || !draft.trim() || loading || messagesLoading || Boolean(messagesError) || sending}><Send size={15}/>{sending ? 'Sending…' : 'Send message'}</button></div>
+        <div className="form-actions"><small>{draft.length}/5000</small><button type="submit" className="primary-button" disabled={!selected || !draft.trim() || loading || messagesLoading || Boolean(messagesError) || sending}><Send size={15} aria-hidden="true"/>{sending ? 'Sending…' : 'Send message'}</button></div>
       </form>
     </section>
   </div>;

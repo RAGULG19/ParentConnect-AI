@@ -41,4 +41,16 @@ describe('AI chat drawer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete chat' }));
     await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/assistant/conversations/conversation-1', expect.objectContaining({ method: 'DELETE' })));
   });
+
+  it('acts as an accessible dialog, closes on Escape, and switches to Tamil prompts', () => {
+    const close = vi.fn();
+    render(<ChatDrawer onClose={close} aiAvailable />);
+    expect(screen.getByRole('dialog', { name: 'ParentConnect AI' })).toHaveAttribute('aria-modal', 'true');
+
+    fireEvent.change(screen.getByLabelText('Assistant language'), { target: { value: 'ta' } });
+    expect(screen.getByRole('button', { name: /என் குழந்தையின் வருகையைக் காட்டு/ })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(close).toHaveBeenCalledOnce();
+  });
 });

@@ -35,10 +35,10 @@ describe('role router', () => {
     expect(await screen.findByText('Access not available')).toBeInTheDocument();
   });
 
-  it('renders the portal that matches the authenticated role', () => {
+  it('renders the portal that matches the authenticated role', async () => {
     window.history.pushState({}, '', '/parent/dashboard');
     mocks.auth.mockReturnValue({ user: { uid: 'parent-1' }, role: 'parent', loading: false });
     render(<App />);
-    expect(screen.getByText('parent portal content')).toBeInTheDocument();
+    expect(await screen.findByText('parent portal content')).toBeInTheDocument();
   });
 });

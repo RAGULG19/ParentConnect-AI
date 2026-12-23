@@ -3,12 +3,20 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+# Load backend/.env into os.environ (without overriding shell vars) so libraries
+# like firebase-admin that use os.getenv("GOOGLE_APPLICATION_CREDENTIALS") work
+# regardless of the current working directory.
+load_dotenv(ENV_FILE, override=False)
 
 
 class Settings(BaseSettings):
     app_env: str = "development"
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origin_regex: str | None = None
     firebase_project_id: str = ""
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-flash"
@@ -20,11 +28,11 @@ class Settings(BaseSettings):
     max_request_bytes: int = 1_048_576
     log_level: str = "INFO"
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
     @property
     def allowed_origins(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        return [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
 
 
 @lru_cache
@@ -43,7 +51,7 @@ def validate_startup_settings(settings: Settings | None = None) -> None:
         name for name, value in (
             ("FIREBASE_PROJECT_ID", settings.firebase_project_id),
             ("GEMINI_API_KEY", settings.gemini_api_key),
-        ) if not value.strip()
+        ) if not value.strip() or value.strip() in {"replace-me", "your-firebase-project-id"}
     ]
     if missing:
         problems.append(f"missing required settings: {', '.join(missing)}")

@@ -111,7 +111,12 @@ async def save_attendance(items: list[AttendanceInput], user: Annotated[CurrentU
 async def get_marks(user: Annotated[CurrentUser, Depends(current_user)], student_id: str | None = None,
                     limit: int = Query(200, ge=1, le=500)):
     if student_id: await require_parent_student_access(user, student_id)
-    return await asyncio.to_thread(_read_student_records, "marks", user, student_id, limit)
+    try:
+        return await asyncio.to_thread(_read_student_records, "marks", user, student_id, limit)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Marks are temporarily unavailable") from exc
 
 
 @marks_router.post("", status_code=201)
@@ -175,7 +180,12 @@ async def get_exams(user: Annotated[CurrentUser, Depends(current_user)], limit: 
             assigned = set(teacher_assigned_class_ids(db, user))
             rows = [r for r in rows if not r.get("classIds") or set(r["classIds"]) & assigned]
         return rows
-    return await asyncio.to_thread(read)
+    try:
+        return await asyncio.to_thread(read)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Exam schedules are temporarily unavailable") from exc
 
 
 @exams_router.post("", status_code=201)

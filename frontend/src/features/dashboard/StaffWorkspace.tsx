@@ -1,25 +1,31 @@
-﻿import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Activity, AlertCircle, Bell, BookOpen, Megaphone, Pencil, Plus, Save, Users } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import type { Announcement, Attendance, Exam, Mark, Student } from '../../types/models';
 import { AdminListControls, useAdminList } from './AdminListControls';
 
-type Props = { role: 'teacher' | 'admin'; path: string; students: Student[]; attendance: Attendance[]; marks: Mark[]; announcements: Announcement[] };
+type Props = { role: 'teacher' | 'admin'; path: string; students: Student[]; attendance: Attendance[]; marks: Mark[]; announcements: Announcement[]; loading?: boolean; error?: string | null };
 type Analytics = { students: number; users: Record<string, number>; announcements: number; aiQueries: number; attendanceRate: number | null; attendanceSampleSize: number; isSampled: boolean };
 
-export function StaffWorkspace({ role, path, students, attendance, marks, announcements }: Props) {
-  if (role === 'teacher') return <TeacherWorkspace path={path} students={students} attendance={attendance} marks={marks} announcements={announcements}/>;
-  return <AdminWorkspace path={path} students={students} announcements={announcements}/>;
+async function readErrorDetail(response: Response, fallback: string): Promise<string> {
+  const body = await response.json().catch(() => ({}));
+  return typeof body?.detail === 'string' && body.detail ? body.detail : fallback;
 }
 
-function TeacherWorkspace({ path, students, attendance, marks, announcements }: Omit<Props, 'role'> & { path: string }) {
+export function StaffWorkspace({ role, path, students, attendance, marks, announcements, loading = false, error = null }: Props) {
+  if (role === 'teacher') return <TeacherWorkspace path={path} students={students} attendance={attendance} marks={marks} announcements={announcements} loading={loading} error={error}/>;
+  return <AdminWorkspace path={path} students={students} announcements={announcements} loading={loading} error={error}/>;
+}
+
+function TeacherWorkspace({ path, students, attendance, marks, announcements, loading = false, error = null }: Omit<Props, 'role'> & { path: string }) {
   if (path.endsWith('/classes')) return <TeacherClasses students={students}/>;
   if (path.endsWith('/attendance')) return <AttendanceEditor students={students}/>;
   if (path.endsWith('/marks')) return <MarksEditor students={students} marks={marks}/>;
   if (path.endsWith('/exams')) return <ExamManager students={students}/>;
   if (path.endsWith('/announcements')) return <AnnouncementManager announcements={announcements} role="teacher"/>;
+  if (loading) return <div className="dashboard-grid" role="status" aria-label="Loading workspace"><div className="skeleton-card"/><div className="skeleton-card"/><div className="skeleton-card"/></div>;
   const present = attendance.filter(item => item.status === 'present').length;
-  return <div className="dashboard-view"><div className="metric-grid"><Metric label="Assigned students" value={students.length}/><Metric label="Attendance records" value={attendance.length}/><Metric label="Present in records" value={present}/><Metric label="Marks entered" value={marks.length}/></div><section className="panel"><div className="panel-heading"><div><h2>Your assigned students</h2><p>Student records linked to your staff account</p></div></div>{students.length ? <div className="table-wrap"><table><thead><tr><th>Student</th><th>Admission</th><th>Class</th><th>Status</th></tr></thead><tbody>{students.map(student=><tr key={student.id}><td>{student.name}</td><td>{student.admissionNumber}</td><td>{student.classId} {student.section}</td><td><span className="grade-pill">{student.status}</span></td></tr>)}</tbody></table></div> : <Empty text="No students are assigned to your account yet."/>}</section></div>;
+  return <div className="dashboard-view">{error && <Notice text={error}/>}<div className="metric-grid"><Metric label="Assigned students" value={students.length}/><Metric label="Attendance records" value={attendance.length}/><Metric label="Present in records" value={present}/><Metric label="Marks entered" value={marks.length}/></div><section className="panel"><div className="panel-heading"><div><h2>Your assigned students</h2><p>Student records linked to your staff account</p></div></div>{students.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Student</th><th scope="col">Admission</th><th scope="col">Class</th><th scope="col">Status</th></tr></thead><tbody>{students.map(student=><tr key={student.id}><td>{student.name}</td><td>{student.admissionNumber}</td><td>{student.classId} {student.section}</td><td><span className="grade-pill">{student.status}</span></td></tr>)}</tbody></table></div> : <Empty text="No students are assigned to your account yet."/>}</section></div>;
 }
 
 type SchoolClass = { id: string; name: string; grade: string; section?: string; active?: boolean };
@@ -55,16 +61,16 @@ function TeacherClasses({ students }: { students: Student[] }) {
     <div className="metric-grid">{classes.map(item => {
       const count = students.filter(student => student.classId === item.id).length;
       return <article className="metric-card" key={item.id}>
-        <div className="metric-icon lavender"><BookOpen size={18}/></div>
+        <div className="metric-icon lavender" aria-hidden="true"><BookOpen size={18}/></div>
         <span>{item.grade || 'Assigned class'}</span><strong>{item.name}</strong>
-        <small>{item.section ? `Section ${item.section} · ` : ''}${count} ${count === 1 ? 'student' : 'students'}</small>
+        <small>{item.section ? `Section ${item.section} · ` : ''}{count} {count === 1 ? 'student' : 'students'}</small>
       </article>;
     })}</div>
     {classes.map(item => {
       const roster = students.filter(student => student.classId === item.id);
       return <section className="panel" key={item.id}>
-        <div className="panel-heading"><div><h2>{item.name}</h2><p>{item.grade}{item.section ? ` · Section ${item.section}` : ''} · {roster.length} assigned students</p></div><Users size={19}/></div>
-        {roster.length ? <div className="table-wrap"><table><thead><tr><th>Student</th><th>Admission</th><th>Status</th></tr></thead><tbody>{roster.map(student => <tr key={student.id}><td>{student.name}</td><td>{student.admissionNumber}</td><td><span className="grade-pill">{student.status}</span></td></tr>)}</tbody></table></div> : <Empty text="No students are currently listed in this class."/>}
+        <div className="panel-heading"><div><h2>{item.name}</h2><p>{item.grade}{item.section ? ` · Section ${item.section}` : ''} · {roster.length} assigned students</p></div><Users size={19} aria-hidden="true"/></div>
+        {roster.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Student</th><th scope="col">Admission</th><th scope="col">Status</th></tr></thead><tbody>{roster.map(student => <tr key={student.id}><td>{student.name}</td><td>{student.admissionNumber}</td><td><span className="grade-pill">{student.status}</span></td></tr>)}</tbody></table></div> : <Empty text="No students are currently listed in this class."/>}
       </section>;
     })}
   </div>;
@@ -109,7 +115,7 @@ function AttendanceEditor({ students }: { students: Student[] }) {
     setMessage('');
     try {
       const response = await apiFetch('/attendance', { method: 'POST', body: JSON.stringify(students.map(student => ({ student_id: student.id, date: day, status: statuses[student.id] || 'present' }))) });
-      if (!response.ok) throw new Error((await response.json()).detail || 'Could not save attendance');
+      if (!response.ok) throw new Error(await readErrorDetail(response, 'Could not save attendance'));
       setMessage('Attendance saved. Parent dashboards update live.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not save attendance');
@@ -119,14 +125,14 @@ function AttendanceEditor({ students }: { students: Student[] }) {
   }
 
   return <section className="panel"><div className="panel-heading"><div><h2>Attendance register</h2><p>Record or update attendance for your assigned students</p></div></div><form onSubmit={save}><label className="form-field narrow">Attendance date<input type="date" value={day} onChange={event => { setDay(event.target.value); setMessage(''); }} required/></label>
-    {loadingRecords ? <p role="status">Loading saved attendance…</p> : loadError ? <><div className="notice error-notice" role="alert">{loadError}</div><button type="button" className="outline-button" onClick={() => setRetry(value => value + 1)}>Try again</button></> : students.length ? <div className="table-wrap"><table><thead><tr><th>Student</th><th>Class</th><th>Status</th></tr></thead><tbody>{students.map(student => <tr key={student.id}><td>{student.name}</td><td>{student.classId} {student.section}</td><td><select aria-label={`Attendance status for ${student.name}`} className="compact-select" value={statuses[student.id] || 'present'} onChange={event => setStatuses(current => ({ ...current, [student.id]: event.target.value as 'present' | 'absent' | 'leave' }))}><option value="present">Present</option><option value="absent">Absent</option><option value="leave">Leave</option></select></td></tr>)}</tbody></table></div> : <Empty text="No assigned students are available to mark."/>}
+    {loadingRecords ? <p role="status">Loading saved attendance…</p> : loadError ? <><div className="notice error-notice" role="alert">{loadError}</div><button type="button" className="outline-button" onClick={() => setRetry(value => value + 1)}>Try again</button></> : students.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Student</th><th scope="col">Class</th><th scope="col">Status</th></tr></thead><tbody>{students.map(student => <tr key={student.id}><td>{student.name}</td><td>{student.classId} {student.section}</td><td><select aria-label={`Attendance status for ${student.name}`} className="compact-select" value={statuses[student.id] || 'present'} onChange={event => setStatuses(current => ({ ...current, [student.id]: event.target.value as 'present' | 'absent' | 'leave' }))}><option value="present">Present</option><option value="absent">Absent</option><option value="leave">Leave</option></select></td></tr>)}</tbody></table></div> : <Empty text="No assigned students are available to mark."/>}
     {message && <p className="form-feedback" role="status">{message}</p>}<button className="primary-button form-submit" disabled={busy || loadingRecords || Boolean(loadError) || !students.length}><Save size={15}/>{busy ? 'Saving…' : 'Save attendance'}</button></form></section>;
 }
 
 function MarksEditor({ students, marks }: { students: Student[]; marks: Mark[] }) {
   const [message,setMessage]=useState(''); const [busy,setBusy]=useState(false); const [editing,setEditing]=useState<Mark|null>(null);
-  async function save(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=event.currentTarget;const values=new FormData(form);const marks_obtained=Number(values.get('marks_obtained'));const maximum_marks=Number(values.get('maximum_marks'));if(marks_obtained>maximum_marks){setMessage('Marks obtained cannot exceed the maximum.');return;}setBusy(true);setMessage('');try{const body=JSON.stringify({student_id:values.get('student_id'),exam_id:values.get('exam_id'),subject:values.get('subject'),marks_obtained,maximum_marks,grade:values.get('grade')||null});const response=await apiFetch(editing?`/marks/${editing.id}`:'/marks',{method:editing?'PUT':'POST',body});if(!response.ok)throw new Error((await response.json()).detail||`Could not ${editing?'update':'save'} marks`);setEditing(null);form.reset();setMessage(editing?'Result updated and published.':'Result saved and published.');}catch(error){setMessage(error instanceof Error?error.message:'Could not save result');}finally{setBusy(false);}}
-  return <div className="content-grid"><section className="panel"><div className="panel-heading"><div><h2>{editing?'Update a result':'Record a result'}</h2><p>Marks are validated by the API and visible to linked families</p></div></div><form key={editing?.id||'new-mark'} className="form-grid" onSubmit={save}><label className="form-field">Student{editing?<><select aria-label="Student" value={editing.studentId} disabled><option value={editing.studentId}>{students.find(student=>student.id===editing.studentId)?.name||editing.studentId}</option></select><input type="hidden" name="student_id" value={editing.studentId}/></>:<select name="student_id" required>{students.map(student=><option key={student.id} value={student.id}>{student.name} · {student.classId}</option>)}</select>}</label><label className="form-field">Exam ID<input name="exam_id" placeholder="e.g. term-2-2026" defaultValue={editing?.examId||''} required/></label><label className="form-field">Subject<input name="subject" defaultValue={editing?.subject||''} required/></label><label className="form-field">Marks obtained<input name="marks_obtained" type="number" min="0" step="0.5" defaultValue={editing?.marksObtained??''} required/></label><label className="form-field">Maximum marks<input name="maximum_marks" type="number" min="0.5" step="0.5" defaultValue={editing?.maximumMarks??''} required/></label><label className="form-field">Grade (optional)<input name="grade" maxLength={10} defaultValue={editing?.grade||''}/></label>{message&&<p className="form-feedback full-row" role="status">{message}</p>}<div className="form-actions full-row"><button disabled={busy||!students.length} className="primary-button form-submit"><Save size={15}/>{busy?'Saving…':editing?'Update marks':'Save marks'}</button>{editing&&<button type="button" className="outline-button" disabled={busy} onClick={()=>{setEditing(null);setMessage('');}}>Cancel edit</button>}</div></form></section><section className="panel"><div className="panel-heading"><div><h2>Recorded marks</h2><p>{marks.length} results for assigned students</p></div></div>{marks.length?<div className="table-wrap"><table><thead><tr><th>Student</th><th>Exam</th><th>Subject</th><th>Score</th><th>Grade</th><th>Action</th></tr></thead><tbody>{marks.map(mark=><tr key={mark.id}><td>{students.find(student=>student.id===mark.studentId)?.name||'Assigned student'}</td><td>{mark.examId}</td><td>{mark.subject}</td><td>{mark.marksObtained} / {mark.maximumMarks}</td><td>{mark.grade||'—'}</td><td><button className="text-button" onClick={()=>{setEditing(mark);setMessage('');}} aria-label={`Edit result ${mark.subject} for ${students.find(student=>student.id===mark.studentId)?.name||'student'}`}><Pencil size={14}/> Edit</button></td></tr>)}</tbody></table></div>:<Empty text="No marks have been recorded for assigned students."/>}</section></div>;
+  async function save(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=event.currentTarget;const values=new FormData(form);const marks_obtained=Number(values.get('marks_obtained'));const maximum_marks=Number(values.get('maximum_marks'));if(marks_obtained>maximum_marks){setMessage('Marks obtained cannot exceed the maximum.');return;}setBusy(true);setMessage('');try{const body=JSON.stringify({student_id:values.get('student_id'),exam_id:values.get('exam_id'),subject:values.get('subject'),marks_obtained,maximum_marks,grade:values.get('grade')||null});const response=await apiFetch(editing?`/marks/${editing.id}`:'/marks',{method:editing?'PUT':'POST',body});if(!response.ok)throw new Error(await readErrorDetail(response,`Could not ${editing?'update':'save'} marks`));setEditing(null);form.reset();setMessage(editing?'Result updated and published.':'Result saved and published.');}catch(error){setMessage(error instanceof Error?error.message:'Could not save result');}finally{setBusy(false);}}
+  return <div className="content-grid"><section className="panel"><div className="panel-heading"><div><h2>{editing?'Update a result':'Record a result'}</h2><p>Marks are validated by the API and visible to linked families</p></div></div><form key={editing?.id||'new-mark'} className="form-grid" onSubmit={save}><label className="form-field">Student{editing?<><select aria-label="Student" value={editing.studentId} disabled><option value={editing.studentId}>{students.find(student=>student.id===editing.studentId)?.name||editing.studentId}</option></select><input type="hidden" name="student_id" value={editing.studentId}/></>:<select name="student_id" required>{students.map(student=><option key={student.id} value={student.id}>{student.name} · {student.classId}</option>)}</select>}</label><label className="form-field">Exam ID<input name="exam_id" placeholder="e.g. term-2-2026" defaultValue={editing?.examId||''} required/></label><label className="form-field">Subject<input name="subject" defaultValue={editing?.subject||''} required/></label><label className="form-field">Marks obtained<input name="marks_obtained" type="number" min="0" step="0.5" defaultValue={editing?.marksObtained??''} required/></label><label className="form-field">Maximum marks<input name="maximum_marks" type="number" min="0.5" step="0.5" defaultValue={editing?.maximumMarks??''} required/></label><label className="form-field">Grade (optional)<input name="grade" maxLength={10} defaultValue={editing?.grade||''}/></label>{message&&<p className="form-feedback full-row" role="status">{message}</p>}<div className="form-actions full-row"><button disabled={busy||!students.length} className="primary-button form-submit"><Save size={15} aria-hidden="true"/>{busy?'Saving…':editing?'Update marks':'Save marks'}</button>{editing&&<button type="button" className="outline-button" disabled={busy} onClick={()=>{setEditing(null);setMessage('');}}>Cancel edit</button>}</div></form></section><section className="panel"><div className="panel-heading"><div><h2>Recorded marks</h2><p>{marks.length} results for assigned students</p></div></div>{marks.length?<div className="table-wrap"><table><thead><tr><th scope="col">Student</th><th scope="col">Exam</th><th scope="col">Subject</th><th scope="col">Score</th><th scope="col">Grade</th><th scope="col">Action</th></tr></thead><tbody>{marks.map(mark=><tr key={mark.id}><td>{students.find(student=>student.id===mark.studentId)?.name||'Assigned student'}</td><td>{mark.examId}</td><td>{mark.subject}</td><td>{mark.marksObtained} / {mark.maximumMarks}</td><td>{mark.grade||'—'}</td><td><button type="button" className="text-button" onClick={()=>{setEditing(mark);setMessage('');}} aria-label={`Edit result ${mark.subject} for ${students.find(student=>student.id===mark.studentId)?.name||'student'}`}><Pencil size={14} aria-hidden="true"/> Edit</button></td></tr>)}</tbody></table></div>:<Empty text="No marks have been recorded for assigned students."/>}</section></div>;
 }
 
 function AnnouncementManager({ announcements, role, canArchive = false }: { announcements: Announcement[]; role: 'teacher' | 'admin'; canArchive?: boolean }) {
@@ -160,7 +166,7 @@ function AnnouncementManager({ announcements, role, canArchive = false }: { anno
         priority: values.get('priority'), target_audience: ['parent', 'teacher'],
         class_ids: values.getAll('class_ids').map(value => String(value)),
       }) });
-      if (!response.ok) throw new Error((await response.json()).detail || 'Could not publish');
+      if (!response.ok) throw new Error(await readErrorDetail(response, 'Could not publish'));
       form.reset();
       setMessage('Announcement published and notifications queued.');
     } catch (reason) {
@@ -191,9 +197,21 @@ function AnnouncementManager({ announcements, role, canArchive = false }: { anno
   </section><AnnouncementList announcements={announcements} canArchive={canArchive}/></div>;
 }
 
-function AdminWorkspace({ path, students, announcements }: Omit<Props, 'role'|'attendance'|'marks'> & { path:string }) {
+function AdminWorkspace({ path, students, announcements, loading = false, error = null }: Omit<Props, 'role'|'attendance'|'marks'> & { path:string }) {
   const [analytics,setAnalytics]=useState<Analytics|null>(null);const [analyticsError,setAnalyticsError]=useState('');
-  useEffect(()=>{if(path.endsWith('/ai-analytics')||path.endsWith('/audit-logs')||path.endsWith('/dashboard'))apiFetch('/analytics').then(async response=>{if(!response.ok)throw new Error('Analytics unavailable');setAnalytics(await response.json());}).catch(error=>setAnalyticsError(error.message));},[path]);
+  useEffect(()=>{
+    if(!path.endsWith('/ai-analytics')&&!path.endsWith('/audit-logs')&&!path.endsWith('/dashboard'))return;
+    let alive=true;
+    setAnalyticsError('');
+    apiFetch('/analytics').then(async response=>{
+      if(!response.ok)throw new Error('Analytics unavailable');
+      const value=await response.json();
+      if(alive)setAnalytics(value);
+    }).catch(reason=>{
+      if(alive)setAnalyticsError(reason instanceof Error?reason.message:'Analytics unavailable');
+    });
+    return()=>{alive=false;};
+  },[path]);
   if(path.endsWith('/announcements'))return <AnnouncementManager announcements={announcements} role="admin" canArchive/>;
   if(path.endsWith('/classes'))return <ClassManager/>;
   if(path.endsWith('/knowledge'))return <KnowledgeManager/>;
@@ -202,7 +220,8 @@ function AdminWorkspace({ path, students, announcements }: Omit<Props, 'role'|'a
   if(path.endsWith('/students'))return <StudentManager students={students}/>;
   if(path.endsWith('/teachers')||path.endsWith('/parents'))return <AdminAccounts role={path.endsWith('/teachers')?'teacher':'parent'}/>;
   if(path.endsWith('/ai-analytics')||path.endsWith('/audit-logs'))return <div className="dashboard-view">{analyticsError&&<Notice text={analyticsError}/>}<AnalyticsCards data={analytics}/>{path.endsWith('/ai-analytics')?<LogTable kind="ai-queries"/>:<LogTable kind="audit-logs"/>}</div>;
-  return <div className="dashboard-view"><AnalyticsCards data={analytics}/><div className="content-grid"><section className="panel"><div className="panel-heading"><div><h2>Student directory</h2><p>Live records in your school</p></div><Users size={19}/></div><div className="table-wrap"><table><thead><tr><th>Student</th><th>Admission</th><th>Class</th><th>Status</th></tr></thead><tbody>{students.slice(0,10).map(student=><tr key={student.id}><td>{student.name}</td><td>{student.admissionNumber}</td><td>{student.classId} {student.section}</td><td>{student.status}</td></tr>)}</tbody></table></div>{students.length===0&&<Empty text="No student records found."/>}</section><AnnouncementList announcements={announcements}/></div></div>;
+  if(loading)return <div className="dashboard-grid" role="status" aria-label="Loading admin overview"><div className="skeleton-card"/><div className="skeleton-card"/><div className="skeleton-card"/></div>;
+  return <div className="dashboard-view">{(error||analyticsError)&&<Notice text={error||analyticsError}/>}<AnalyticsCards data={analytics}/><div className="content-grid"><section className="panel"><div className="panel-heading"><div><h2>Student directory</h2><p>Live records in your school</p></div><Users size={19} aria-hidden="true"/></div><div className="table-wrap"><table><thead><tr><th scope="col">Student</th><th scope="col">Admission</th><th scope="col">Class</th><th scope="col">Status</th></tr></thead><tbody>{students.slice(0,10).map(student=><tr key={student.id}><td>{student.name}</td><td>{student.admissionNumber}</td><td>{student.classId} {student.section}</td><td>{student.status}</td></tr>)}</tbody></table></div>{students.length===0&&<Empty text="No student records found."/>}</section><AnnouncementList announcements={announcements}/></div></div>;
 }
 
 function NotificationManager() {
@@ -271,7 +290,7 @@ function ExamManager({students,canManage=false}:{students:Student[];canManage?:b
     event.preventDefault();const form=event.currentTarget;const values=new FormData(form);setBusy(true);setMessage('');
     try{
       const response=await apiFetch(editing?`/exams/${editing.id}`:'/exams',{method:editing?'PATCH':'POST',body:JSON.stringify({title:values.get('title'),subject:values.get('subject'),starts_at:new Date(String(values.get('starts_at'))).toISOString(),room:values.get('room'),syllabus:values.get('syllabus'),class_ids:String(values.get('class_ids')||'').split(',').map(value=>value.trim()).filter(Boolean)})});
-      if(!response.ok)throw new Error((await response.json()).detail||`Could not ${editing?'update':'publish'} exam`);
+      if(!response.ok)throw new Error(await readErrorDetail(response,`Could not ${editing?'update':'publish'} exam`));
       setEditing(null);form.reset();setMessage(editing?'Exam schedule updated.':'Exam schedule published.');await load();
     }catch(error){setMessage(error instanceof Error?error.message:`Could not ${editing?'update':'publish'} exam`);}
     finally{setBusy(false);}
@@ -281,7 +300,7 @@ function ExamManager({students,canManage=false}:{students:Student[];canManage?:b
     setBusy(true);setMessage('');
     try{
       const response=await apiFetch(`/exams/${exam.id}`,{method:'DELETE'});
-      if(!response.ok)throw new Error((await response.json()).detail||'Could not cancel exam schedule');
+      if(!response.ok)throw new Error(await readErrorDetail(response,'Could not cancel exam schedule'));
       if(editing?.id===exam.id)setEditing(null);
       setMessage('Exam schedule cancelled.');await load();
     }catch(error){setMessage(error instanceof Error?error.message:'Could not cancel exam schedule');}
@@ -330,7 +349,7 @@ function ClassManager() {
       const response = await apiFetch(editing ? `/classes/${editing.id}` : '/classes', {
         method: editing ? 'PATCH' : 'POST', body: JSON.stringify(body),
       });
-      if (!response.ok) throw new Error((await response.json()).detail || `Could not ${editing ? 'update' : 'create'} class`);
+      if (!response.ok) throw new Error(await readErrorDetail(response, `Could not ${editing ? 'update' : 'create'} class`));
       setMessage(editing ? 'Class details updated.' : 'Class created. Add students, then invite teachers and parents.');
       if (editing) setEditing(null);
       else form.reset();
@@ -361,10 +380,10 @@ function ClassManager() {
       <div className="panel-heading"><div><h2>School classes</h2><p>{classes.length} classes loaded</p></div></div>
       <AdminListControls label="Search classes" search={search} onSearchChange={setSearch}
         resultCount={list.resultCount} page={list.page} pageCount={list.pageCount} onPageChange={list.setPage}/>
-      {loading ? <p role="status">Loading classes...</p> : loadError ? <Notice text={loadError}/> : list.rows.length ?
-        <div className="table-wrap"><table><thead><tr><th>Class ID</th><th>Name</th><th>Grade</th><th>Section</th><th>Action</th></tr></thead>
-          <tbody>{list.rows.map(item => <tr key={item.id}><td>{item.id}</td><td>{item.name}</td><td>{item.grade}</td><td>{item.section || '-'}</td>
-            <td><button className="text-button" onClick={() => { setEditing(item); setMessage(''); }}>Edit</button></td></tr>)}</tbody>
+      {loading ? <p role="status">Loading classes...</p> : loadError ? <><Notice text={loadError}/><button type="button" className="outline-button" onClick={() => void load()}>Try again</button></> : list.rows.length ?
+        <div className="table-wrap"><table><thead><tr><th scope="col">Class ID</th><th scope="col">Name</th><th scope="col">Grade</th><th scope="col">Section</th><th scope="col">Action</th></tr></thead>
+          <tbody>{list.rows.map(item => <tr key={item.id}><td>{item.id}</td><td><span id={`class-name-${item.id}`}>{item.name}</span></td><td>{item.grade}</td><td>{item.section || '-'}</td>
+            <td><button type="button" className="text-button" aria-describedby={`class-name-${item.id}`} onClick={() => { setEditing(item); setMessage(''); }}>Edit</button></td></tr>)}</tbody>
         </table></div> : <Empty text={classes.length ? 'No classes match this search.' : 'No classes created yet.'}/>}
     </section>
   </div>;
@@ -372,6 +391,7 @@ function ClassManager() {
 
 function LogTable({ kind }: { kind: 'ai-queries' | 'audit-logs' }) {
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const fields = kind === 'ai-queries'
@@ -381,12 +401,16 @@ function LogTable({ kind }: { kind: 'ai-queries' | 'audit-logs' }) {
 
   useEffect(() => {
     let alive = true;
+    setLoading(true);
+    setError('');
     apiFetch(`/analytics/${kind}`).then(async response => {
       if (!response.ok) throw new Error('Could not load records');
       const result = await response.json();
       if (alive) setRows(result);
     }).catch(reason => {
       if (alive) setError(reason instanceof Error ? reason.message : 'Could not load records');
+    }).finally(() => {
+      if (alive) setLoading(false);
     });
     return () => { alive = false; };
   }, [kind]);
@@ -395,11 +419,9 @@ function LogTable({ kind }: { kind: 'ai-queries' | 'audit-logs' }) {
     <div className="panel-heading"><div><h2>{kind === 'ai-queries' ? 'Recent AI activity' : 'Recent audit events'}</h2><p>Operational metadata for this school</p></div></div>
     <AdminListControls label={`Search ${kind === 'ai-queries' ? 'AI activity' : 'audit events'}`} search={search} onSearchChange={setSearch}
       resultCount={list.resultCount} page={list.page} pageCount={list.pageCount} onPageChange={list.setPage}/>
-    {error && <Notice text={error}/>}
-    <div className="table-wrap"><table><thead><tr>{fields.map(field => <th key={field}>{field}</th>)}</tr></thead>
+    {loading ? <p role="status">Loading records…</p> : error ? <Notice text={error}/> : list.rows.length ? <div className="table-wrap"><table><thead><tr>{fields.map(field => <th scope="col" key={field}>{field}</th>)}</tr></thead>
       <tbody>{list.rows.map((row, index) => <tr key={String(row.id || index)}>{fields.map(field => <td key={field}>{formatValue(row[field])}</td>)}</tr>)}</tbody>
-    </table></div>
-    {!list.rows.length && <Empty text={rows.length ? 'No records match this search.' : 'No records are available.'}/>}
+    </table></div> : <Empty text={rows.length ? 'No records match this search.' : 'No records are available.'}/>}
   </section>;
 }
 function formatValue(value:unknown){if(value&&typeof value==='object'&&'toDate'in value)return (value as {toDate:()=>Date}).toDate().toLocaleString();return value===undefined||value===null?'—':String(value)}
@@ -428,7 +450,7 @@ function StudentManager({ students }: { students: Student[] }) {
       const response = await apiFetch(editing ? `/students/${editing.id}` : '/students', {
         method: editing ? 'PATCH' : 'POST', body: JSON.stringify(body),
       });
-      if (!response.ok) throw new Error((await response.json()).detail || `Could not ${editing ? 'update' : 'create'} student`);
+      if (!response.ok) throw new Error(await readErrorDetail(response, `Could not ${editing ? 'update' : 'create'} student`));
       setMessage(editing ? 'Student profile updated.' : 'Student profile created. Invite a parent or teacher to link access.');
       if (editing) setEditing(null);
       else form.reset();
@@ -452,7 +474,7 @@ function StudentManager({ students }: { students: Student[] }) {
       const response = await apiFetch(`/students/${student.id}`, {
         method: 'PATCH', body: JSON.stringify({ status: nextStatus }),
       });
-      if (!response.ok) throw new Error((await response.json()).detail || `Could not ${action} student`);
+      if (!response.ok) throw new Error(await readErrorDetail(response, `Could not ${action} student`));
       setMessage(`Student ${nextStatus === 'active' ? 'reactivated' : 'deactivated'}.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : `Could not ${action} student`);
@@ -482,11 +504,11 @@ function StudentManager({ students }: { students: Student[] }) {
       <AdminListControls label="Search students" search={search} onSearchChange={setSearch}
         resultCount={list.resultCount} page={list.page} pageCount={list.pageCount} onPageChange={list.setPage}/>
       {message && <p className="form-feedback" role="status">{message}</p>}
-      {list.rows.length ? <div className="table-wrap"><table><thead><tr><th>Student ID</th><th>Name</th><th>Admission</th><th>Class</th><th>Status</th><th>Actions</th></tr></thead>
+      {list.rows.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Student ID</th><th scope="col">Name</th><th scope="col">Admission</th><th scope="col">Class</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
         <tbody>{list.rows.map(student => <tr key={student.id}>
-          <td><code>{student.id}</code></td><td>{student.name}</td><td>{student.admissionNumber}</td><td>{student.classId} {student.section}</td><td>{student.status}</td>
-          <td><div className="form-actions"><button className="text-button" onClick={() => { setEditing(student); setMessage(''); }}>Edit</button>
-            <button className="text-button" disabled={busyStudentId === student.id} onClick={() => void toggleStatus(student)}>{busyStudentId === student.id ? 'Saving...' : student.status === 'active' ? 'Deactivate' : 'Reactivate'}</button></div></td>
+          <td><code>{student.id}</code></td><td><span id={`student-name-${student.id}`}>{student.name}</span></td><td>{student.admissionNumber}</td><td>{student.classId} {student.section}</td><td>{student.status}</td>
+          <td><div className="form-actions"><button type="button" className="text-button" aria-describedby={`student-name-${student.id}`} onClick={() => { setEditing(student); setMessage(''); }}>Edit</button>
+            <button type="button" className="text-button" aria-describedby={`student-name-${student.id}`} disabled={busyStudentId === student.id} onClick={() => void toggleStatus(student)}>{busyStudentId === student.id ? 'Saving...' : student.status === 'active' ? 'Deactivate' : 'Reactivate'}</button></div></td>
         </tr>)}</tbody>
       </table></div> : <Empty text={students.length ? 'No students match this search.' : 'No student profiles have been added.'}/>}
     </section>
@@ -498,17 +520,21 @@ function KnowledgeManager() {
   const [rows, setRows] = useState<Knowledge[]>([]);
   const [selected, setSelected] = useState<Knowledge | null>(null);
   const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const list = useAdminList(rows, search, item => `${item.title} ${item.content} ${item.category} ${item.language} ${item.status}`);
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       const response = await apiFetch(`/knowledge?search=${encodeURIComponent(search)}`);
       if (!response.ok) throw new Error('Could not load knowledge');
       setRows(await response.json());
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not load knowledge');
+    } finally {
+      setLoading(false);
     }
   }, [search]);
 
@@ -532,7 +558,7 @@ function KnowledgeManager() {
       const response = await apiFetch(selected ? `/knowledge/${selected.id}` : '/knowledge', {
         method: selected ? 'PUT' : 'POST', body: JSON.stringify(body),
       });
-      if (!response.ok) throw new Error((await response.json()).detail || 'Could not save knowledge');
+      if (!response.ok) throw new Error(await readErrorDetail(response, 'Could not save knowledge'));
       setSelected(null);
       form.reset();
       setMessage('Knowledge entry saved.');
@@ -581,7 +607,7 @@ function KnowledgeManager() {
       <div className="panel-heading"><div><h2>School knowledge</h2><p>Search school-approved information</p></div></div>
       <AdminListControls label="Search knowledge" search={search} onSearchChange={setSearch}
         resultCount={list.resultCount} page={list.page} pageCount={list.pageCount} onPageChange={list.setPage}/>
-      {list.rows.length ? <div className="list-stack">{list.rows.map(item => <button className="knowledge-row" key={item.id} onClick={() => { setSelected(item); setMessage(''); }}>
+      {loading && !rows.length ? <p role="status">Loading school knowledge…</p> : list.rows.length ? <div className="list-stack">{list.rows.map(item => <button type="button" className="knowledge-row" key={item.id} onClick={() => { setSelected(item); setMessage(''); }}>
         <span className="knowledge-status">{item.status}</span><b>{item.title}</b><small>{item.category} - {item.language}</small><p>{item.content}</p>
       </button>)}</div> : <Empty text={rows.length ? 'No knowledge documents match this search.' : 'No knowledge documents found.'}/>}
     </section>
@@ -634,9 +660,9 @@ function AccountList({ role }: { role: 'teacher' | 'parent' }) {
           class_ids: role === 'teacher' ? String(values.get('class_ids') || '').split(',').map(value => value.trim()).filter(Boolean) : [],
         }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.detail || 'Could not invite account');
-      setSetupLink(result.passwordSetupLink);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error((result as { detail?: string }).detail || 'Could not invite account');
+      setSetupLink((result as { passwordSetupLink?: string }).passwordSetupLink || '');
       form.reset();
       setMessage('Account created. Share this password setup link with the user through your approved school channel.');
       await load();
@@ -657,7 +683,7 @@ function AccountList({ role }: { role: 'teacher' | 'parent' }) {
       const response = await apiFetch(`/users/${item.uid}`, {
         method: 'PATCH', body: JSON.stringify({ active: nextActive }),
       });
-      if (!response.ok) throw new Error((await response.json()).detail || 'Could not update account');
+      if (!response.ok) throw new Error(await readErrorDetail(response, 'Could not update account'));
       await load();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not update account');
@@ -685,11 +711,11 @@ function AccountList({ role }: { role: 'teacher' | 'parent' }) {
         resultCount={list.resultCount} page={list.page} pageCount={list.pageCount} onPageChange={list.setPage}/>
       {loadError && <Notice text={loadError}/>}
       {loading ? <p role="status">Loading accounts...</p> : list.rows.length ?
-        <div className="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>{role === 'teacher' ? 'Classes' : 'Students'}</th><th>Account</th></tr></thead>
+        <div className="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">{role === 'teacher' ? 'Classes' : 'Students'}</th><th scope="col">Account</th></tr></thead>
           <tbody>{list.rows.map(item => <tr key={item.uid}>
-            <td>{item.displayName || '-'}</td><td>{item.email || '-'}</td>
+            <td><span id={`user-name-${item.uid}`}>{item.displayName || item.email || item.uid}</span></td><td>{item.email || '-'}</td>
             <td>{role === 'teacher' ? item.classIds?.join(', ') || '-' : item.studentIds?.join(', ') || '-'}</td>
-            <td><button className="text-button" disabled={busyUid === item.uid} onClick={() => void toggle(item)}>
+            <td><button type="button" className="text-button" aria-describedby={`user-name-${item.uid}`} disabled={busyUid === item.uid} onClick={() => void toggle(item)}>
               {busyUid === item.uid ? 'Saving...' : item.active === false ? 'Enable' : 'Disable'}
             </button></td>
           </tr>)}</tbody>
@@ -729,7 +755,7 @@ function AccountAssignmentManager({role}:{role:'teacher'|'parent'}){
     try{
       const body=role==='parent'?{student_ids:ids}:{class_ids:ids};
       const response=await apiFetch(`/users/${selected.uid}`,{method:'PATCH',body:JSON.stringify(body)});
-      if(!response.ok){const result=await response.json();throw new Error(result.detail||'Could not update assignments');}
+      if(!response.ok){throw new Error(await readErrorDetail(response,'Could not update assignments'));}
       setMessage(role==='parent'?'Student links updated.':'Class assignments updated.');
       await load();
     }catch(reason){setError(reason instanceof Error?reason.message:'Could not update assignments');}
@@ -764,6 +790,6 @@ function AnnouncementList({ announcements, canArchive = false }: { announcements
     </article>)}</div> : <Empty text={announcements.length ? 'No announcements match this search.' : 'No published announcements.'}/>}
   </section>;
 }
-function Metric({label,value}:{label:string;value?:string|number}){return <article className="metric-card"><div className="metric-icon lavender"><Activity size={18}/></div><span>{label}</span><strong>{value??'—'}</strong></article>}
-function Empty({text}:{text:string}){return <div className="empty-inline"><Users size={17}/>{text}</div>}
-function Notice({text}:{text:string}){return <div className="notice error-notice"><AlertCircle size={16}/>{text}</div>}
+function Metric({label,value}:{label:string;value?:string|number}){return <article className="metric-card"><div className="metric-icon lavender" aria-hidden="true"><Activity size={18}/></div><span>{label}</span><strong>{value??'—'}</strong></article>}
+function Empty({text}:{text:string}){return <div className="empty-inline"><Users size={17} aria-hidden="true"/>{text}</div>}
+function Notice({text}:{text:string}){return <div className="notice error-notice" role="alert"><AlertCircle size={16} aria-hidden="true"/>{text}</div>}

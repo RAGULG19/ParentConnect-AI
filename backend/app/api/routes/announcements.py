@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import datetime, timezone
 from typing import Annotated
 
@@ -13,6 +14,7 @@ from app.services.audit import record_audit
 from app.services.announcement_fanout import AnnouncementFanoutEvent, fanout_queue
 
 router = APIRouter(prefix="/announcements", tags=["announcements"])
+logger = logging.getLogger(__name__)
 
 
 @router.get("")
@@ -60,7 +62,10 @@ async def create_announcement(item: AnnouncementInput, user: Annotated[CurrentUs
                 "publishedAt": firestore.SERVER_TIMESTAMP, "expiresAt": item.expires_at,
                 "createdAt": firestore.SERVER_TIMESTAMP}
         ref.set(data)
-        fanout_queue.enqueue(AnnouncementFanoutEvent(ref.id, user.school_id))
+        try:
+            fanout_queue.enqueue(AnnouncementFanoutEvent(ref.id, user.school_id))
+        except Exception:
+            logger.exception("Announcement fan-out failed for %s", ref.id)
         record_audit(db, user, "announcement.published", "announcements", ref.id)
         return {"id": ref.id, "schoolId": user.school_id, "title": item.title, "content": item.content,
                 "category": item.category, "priority": item.priority, "targetAudience": item.target_audience,

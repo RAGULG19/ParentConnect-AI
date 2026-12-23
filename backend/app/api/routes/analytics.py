@@ -21,10 +21,13 @@ async def get_analytics(user: Annotated[CurrentUser, Depends(require_roles("admi
                        for role in ("parent", "teacher", "admin")}
         attendance = list(db.collection("attendance").where("schoolId", "==", user.school_id).limit(2000).stream())
         statuses = [str((doc.to_dict() or {}).get("status", "")) for doc in attendance]
-        return {"students": count("students"), "users": role_counts, "announcements": count("announcements"),
-                "aiQueries": count("aiQueryLogs"), "attendanceSampleSize": len(statuses),
+        students_count = count("students")
+        announcements_count = count("announcements")
+        ai_queries_count = count("aiQueryLogs")
+        return {"students": students_count, "users": role_counts, "announcements": announcements_count,
+                "aiQueries": ai_queries_count, "attendanceSampleSize": len(statuses),
                 "attendanceRate": round(sum(status == "present" for status in statuses) / len(statuses) * 100, 1) if statuses else None,
-                "isSampled": any(count(collection) >= 2000 for collection in ("students", "attendance", "aiQueryLogs"))}
+                "isSampled": any(total >= 2000 for total in (students_count, len(statuses), ai_queries_count))}
     return await asyncio.to_thread(read)
 
 

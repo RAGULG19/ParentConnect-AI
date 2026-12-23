@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, limit, onSnapshot, query, where } from 'firebase/firestore';
 import { useAuth } from '../app/AuthProvider';
-import { auth, db } from '../lib/firebase';
+import { auth } from '../lib/firebaseAuth';
+import { db } from '../lib/firebaseFirestore';
 import type { Announcement, Attendance, Mark, Notification, Role, Student } from '../types/models';
 
 type LiveState = { students: Student[]; attendance: Attendance[]; marks: Mark[]; announcements: Announcement[]; notifications: Notification[]; loading: boolean; error: string | null; configured: boolean };

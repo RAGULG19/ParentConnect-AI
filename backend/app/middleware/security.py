@@ -32,6 +32,8 @@ class RequestGuardMiddleware(BaseHTTPMiddleware):
         if length and length.isdigit() and int(length) > settings.max_request_bytes:
             response = JSONResponse({"detail": "Request body is too large"}, status_code=413)
             return self._finish(request, response, started)
+        if request.method == "OPTIONS":
+            return await call_next(request)
         client = request.client.host if request.client else "unknown"
         bucket = f"{client}:{request.url.path}"
         limit = settings.chat_rate_per_minute if request.url.path.endswith("/assistant/chat") else settings.request_rate_per_minute

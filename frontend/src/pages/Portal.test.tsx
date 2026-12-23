@@ -11,7 +11,8 @@ vi.mock('../hooks/useRealtimeSchoolData', () => ({
   useRealtimeSchoolData: () => ({ students: [], attendance: [], marks: [], announcements: [], notifications: [], loading: false, error: null }),
 }));
 vi.mock('../lib/api', () => ({ apiFetch: vi.fn() }));
-vi.mock('../lib/firebase', () => ({ auth: { currentUser: null }, firebaseConfigured: false }));
+vi.mock('../lib/firebaseAuth', () => ({ auth: { currentUser: null } }));
+vi.mock('../lib/firebaseApp', () => ({ firebaseConfigured: false }));
 vi.mock('../features/dashboard/StaffWorkspace', () => ({ StaffWorkspace: () => <div>Admin workspace</div> }));
 
 describe('portal navigation accessibility', () => {

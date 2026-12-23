@@ -69,7 +69,9 @@ class ProductionConfigurationTests(unittest.TestCase):
             app_env="production", firebase_project_id="school-prod",
             gemini_api_key="configured-secret", cors_origins="https://school.example.com",
         )
-        validate_startup_settings(settings)
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
+            validate_startup_settings(settings)
 
     def test_development_can_run_without_cloud_credentials(self):
         validate_startup_settings(Settings(app_env="development"))
@@ -1027,6 +1029,32 @@ class RagTests(unittest.TestCase):
             self.assertIn("AI Assistant is temporarily unavailable.", result.text)
         finally:
             app.dependency_overrides.clear()
+
+    def test_cors_origins_strip_trailing_slashes_and_reject_placeholders_in_prod(self):
+        settings = Settings(
+            app_env="production",
+            firebase_project_id="your-firebase-project-id",
+            gemini_api_key="replace-me",
+            cors_origins="https://parentconnect-ai.vercel.app/",
+        )
+        self.assertEqual(settings.allowed_origins, ["https://parentconnect-ai.vercel.app"])
+        with self.assertRaises(RuntimeError) as result:
+            validate_startup_settings(settings)
+        self.assertIn("FIREBASE_PROJECT_ID", str(result.exception))
+        self.assertIn("GEMINI_API_KEY", str(result.exception))
+
+    def test_cors_preflight_options_allows_configured_origin(self):
+        with TestClient(app) as client:
+            response = client.options(
+                "/api/v1/health",
+                headers={
+                    "Origin": "http://localhost:5173",
+                    "Access-Control-Request-Method": "GET",
+                    "Access-Control-Request-Headers": "Authorization,Content-Type",
+                },
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("access-control-allow-origin"), "http://localhost:5173")
 
 
 if __name__ == "__main__":
